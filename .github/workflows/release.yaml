@@ -1,0 +1,47 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools musl-dev gcc-mingw-w64-x86-64 gcc-aarch64-linux-gnu
+
+      - name: Build linux-amd64
+        run: |
+          make getdeps
+          make -j CC=musl-gcc static
+          mv build/yamlq-static build/yamlq-static-linux-amd64
+
+      - name: Build linux-arm64
+        run: |
+          make clean
+          make -j CC=aarch64-linux-gnu-gcc CONFIGURE_FLAGS=--host=aarch64-linux-gnu static
+          mv build/yamlq-static build/yamlq-static-linux-arm64
+
+      - name: Build windows-amd64
+        run: |
+          make clean
+          make -j CC=x86_64-w64-mingw32-gcc-posix CONFIGURE_FLAGS=--host=x86_64-w64-mingw32 LDFLAGS_OS="-municode -lshlwapi" static
+          mv build/yamlq-static.exe build/yamlq-static-windows-amd64.exe
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/yamlq-static-*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
